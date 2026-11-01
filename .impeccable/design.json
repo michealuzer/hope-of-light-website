@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-01T11:11:59Z",
+  "title": "Design System: Hope of Light International Foundation",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Ledger Ink",
+        "canonical": "oklch(26.7% 0.030 202.6)",
+        "tonalRamp": ["oklch(15% 0.030 202.6)", "oklch(27% 0.030 202.6)", "oklch(39% 0.030 202.6)", "oklch(51% 0.030 202.6)", "oklch(63% 0.030 202.6)", "oklch(75% 0.030 202.6)", "oklch(87% 0.030 202.6)", "oklch(95% 0.030 202.6)"]
+      },
+      "linen": {
+        "role": "primary",
+        "displayName": "Linen Ground",
+        "canonical": "oklch(95.9% 0.014 88.7)",
+        "tonalRamp": ["oklch(15% 0.014 88.7)", "oklch(27% 0.014 88.7)", "oklch(39% 0.014 88.7)", "oklch(51% 0.014 88.7)", "oklch(63% 0.014 88.7)", "oklch(75% 0.014 88.7)", "oklch(87% 0.014 88.7)", "oklch(95% 0.014 88.7)"]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Clean Paper",
+        "canonical": "oklch(99.4% 0.007 88.6)",
+        "tonalRamp": ["oklch(15% 0.007 88.6)", "oklch(27% 0.007 88.6)", "oklch(39% 0.007 88.6)", "oklch(51% 0.007 88.6)", "oklch(63% 0.007 88.6)", "oklch(75% 0.007 88.6)", "oklch(87% 0.007 88.6)", "oklch(95% 0.007 88.6)"]
+      },
+      "madder": {
+        "role": "primary",
+        "displayName": "Madder Thread",
+        "canonical": "oklch(53.7% 0.159 29.8)",
+        "tonalRamp": ["oklch(15% 0.159 29.8)", "oklch(27% 0.159 29.8)", "oklch(39% 0.159 29.8)", "oklch(51% 0.159 29.8)", "oklch(63% 0.159 29.8)", "oklch(75% 0.159 29.8)", "oklch(87% 0.159 29.8)", "oklch(95% 0.159 29.8)"]
+      },
+      "indigo": {
+        "role": "secondary",
+        "displayName": "Field Indigo",
+        "canonical": "oklch(43.3% 0.067 231.6)",
+        "tonalRamp": ["oklch(15% 0.067 231.6)", "oklch(27% 0.067 231.6)", "oklch(39% 0.067 231.6)", "oklch(51% 0.067 231.6)", "oklch(63% 0.067 231.6)", "oklch(75% 0.067 231.6)", "oklch(87% 0.067 231.6)", "oklch(95% 0.067 231.6)"]
+      },
+      "leaf": {
+        "role": "secondary",
+        "displayName": "Leaf Green",
+        "canonical": "oklch(49.9% 0.078 145.4)",
+        "tonalRamp": ["oklch(15% 0.078 145.4)", "oklch(27% 0.078 145.4)", "oklch(39% 0.078 145.4)", "oklch(51% 0.078 145.4)", "oklch(63% 0.078 145.4)", "oklch(75% 0.078 145.4)", "oklch(87% 0.078 145.4)", "oklch(95% 0.078 145.4)"]
+      },
+      "sun": {
+        "role": "secondary",
+        "displayName": "Harvest Sun",
+        "canonical": "oklch(81.4% 0.129 81.0)",
+        "tonalRamp": ["oklch(15% 0.129 81.0)", "oklch(27% 0.129 81.0)", "oklch(39% 0.129 81.0)", "oklch(51% 0.129 81.0)", "oklch(63% 0.129 81.0)", "oklch(75% 0.129 81.0)", "oklch(87% 0.129 81.0)", "oklch(95% 0.129 81.0)"]
+      },
+      "thread": {
+        "role": "neutral",
+        "displayName": "Binding Thread",
+        "canonical": "oklch(83.1% 0.044 84.6)",
+        "tonalRamp": ["oklch(15% 0.044 84.6)", "oklch(27% 0.044 84.6)", "oklch(39% 0.044 84.6)", "oklch(51% 0.044 84.6)", "oklch(63% 0.044 84.6)", "oklch(75% 0.044 84.6)", "oklch(87% 0.044 84.6)", "oklch(95% 0.044 84.6)"]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Woven Canvas",
+        "canonical": "oklch(90.3% 0.035 87.1)",
+        "tonalRamp": ["oklch(15% 0.035 87.1)", "oklch(27% 0.035 87.1)", "oklch(39% 0.035 87.1)", "oklch(51% 0.035 87.1)", "oklch(63% 0.035 87.1)", "oklch(75% 0.035 87.1)", "oklch(87% 0.035 87.1)", "oklch(95% 0.035 87.1)"]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": ["oklch(15% 0 0)", "oklch(27% 0 0)", "oklch(39% 0 0)", "oklch(51% 0 0)", "oklch(63% 0 0)", "oklch(75% 0 0)", "oklch(87% 0 0)", "oklch(95% 0 0)"]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Ledger Line",
+        "canonical": "rgba(18, 42, 44, 0.2)",
+        "tonalRamp": ["rgba(18, 42, 44, 0.08)", "rgba(18, 42, 44, 0.12)", "rgba(18, 42, 44, 0.16)", "rgba(18, 42, 44, 0.20)", "rgba(18, 42, 44, 0.28)", "rgba(18, 42, 44, 0.38)", "rgba(18, 42, 44, 0.52)", "rgba(18, 42, 44, 0.70)"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero statements only; uppercase, compact, and declarative." },
+      "headline": { "displayName": "Headline", "purpose": "Major section openings set as sturdy editorial blocks." },
+      "title": { "displayName": "Title", "purpose": "Program and region names within ruled content structures." },
+      "body": { "displayName": "Body", "purpose": "Explanations, evidence boundaries, and operational detail." },
+      "label": { "displayName": "Label", "purpose": "Form legends, status headings, captions, and compact metadata." }
+    },
+    "shadows": [
+      { "name": "raised-action", "value": "0 10px 24px rgba(18, 42, 44, 0.18)", "purpose": "Appears only when a button lifts on hover." },
+      { "name": "framed-photograph", "value": "18px 22px 34px rgba(18, 42, 44, 0.14)", "purpose": "Gives a mounted documentary photograph physical presence." },
+      { "name": "working-card", "value": "18px 22px 34px rgba(18, 42, 44, 0.30)", "purpose": "Separates the donation form from its indigo field." },
+      { "name": "status-slip", "value": "0 14px 30px rgba(18, 42, 44, 0.10)", "purpose": "Restrained lift for compact informational notes." },
+      { "name": "mobile-navigation", "value": "0 14px 22px rgba(18, 42, 44, 0.14)", "purpose": "Separates the temporary mobile navigation paper from the page." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Default ease for lift, menu movement, and navigation underline expansion." },
+      { "name": "state-fast", "value": "200ms ease", "purpose": "Selection color and opacity changes." },
+      { "name": "lift-standard", "value": "300ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Button lift and larger spatial state changes." },
+      { "name": "underline", "value": "350ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Left-to-right desktop navigation underline reveal." },
+      { "name": "reduced-motion", "value": "none", "purpose": "Disable transitions, animations, and smooth scrolling when reduced motion is requested." }
+    ],
+    "breakpoints": [
+      { "name": "wide-adjustment", "value": "980px" },
+      { "name": "single-column", "value": "800px" },
+      { "name": "compact-mobile", "value": "530px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ink Action Button",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "Primary relief action on a light material field.",
+      "html": "<button class=\"ds-btn ds-btn-ink\">Support family relief <span aria-hidden=\"true\">→</span></button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:space-between; gap:2rem; border:0; border-radius:0; cursor:pointer; font:700 1rem/1.2 Figtree,Arial,sans-serif; padding:.95rem 1.15rem; transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s ease; } .ds-btn span { font-size:1.35rem; line-height:.8; } .ds-btn-ink { color:var(--white,#fff); background:var(--ink,#122a2c); } .ds-btn:hover { transform:translateY(-3px); box-shadow:0 10px 24px rgba(18,42,44,.18); } .ds-btn:focus-visible { outline:3px solid var(--sun,#edb957); outline-offset:4px; } .ds-btn:active { transform:translateY(-1px); } .ds-btn:disabled { cursor:not-allowed; opacity:.68; transform:none; box-shadow:none; }"
+    },
+    {
+      "name": "Sun Checkout Button",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "High-visibility checkout action used on the donation form.",
+      "html": "<button class=\"ds-btn ds-btn-light\">Continue to secure checkout <span aria-hidden=\"true\">→</span></button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:space-between; gap:2rem; width:100%; border:0; border-radius:0; cursor:pointer; font:700 1rem/1.2 Figtree,Arial,sans-serif; padding:.95rem 1.15rem; transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s ease; } .ds-btn span { font-size:1.35rem; line-height:.8; } .ds-btn-light { color:var(--ink,#122a2c); background:var(--sun,#edb957); } .ds-btn:hover { transform:translateY(-3px); box-shadow:0 10px 24px rgba(18,42,44,.18); } .ds-btn:focus-visible { outline:3px solid var(--sun,#edb957); outline-offset:4px; } .ds-btn:active { transform:translateY(-1px); } .ds-btn:disabled { cursor:wait; opacity:.68; transform:none; box-shadow:none; }"
+    },
+    {
+      "name": "Editorial Navigation Link",
+      "kind": "nav",
+      "description": "Compact semibold navigation with a Madder Thread reveal.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Design system preview\"><a href=\"#\">What we do</a><a href=\"#\">Transparency</a><a href=\"#\">Donate</a></nav>",
+      "css": ".ds-nav { display:flex; gap:1.6rem; color:var(--ink,#122a2c); font-family:Figtree,Arial,sans-serif; } .ds-nav a { position:relative; color:inherit; text-decoration:none; font-size:.84rem; font-weight:600; } .ds-nav a::after { content:\"\"; position:absolute; left:0; bottom:-.45rem; width:100%; height:2px; background:var(--madder,#b83f31); transform:scaleX(0); transform-origin:left; transition:transform .35s cubic-bezier(.16,1,.3,1); } .ds-nav a:hover::after,.ds-nav a:focus-visible::after { transform:scaleX(1); } .ds-nav a:focus-visible { outline:3px solid var(--sun,#edb957); outline-offset:4px; }"
+    },
+    {
+      "name": "Amount Choice",
+      "kind": "chip",
+      "refersTo": "amount-choice",
+      "description": "Square donation amount selector with a strong selected state.",
+      "html": "<div class=\"ds-amounts\"><button class=\"ds-amount\">$25</button><button class=\"ds-amount ds-amount-selected\" aria-pressed=\"true\">$50</button><button class=\"ds-amount\">$100</button><button class=\"ds-amount\">Other</button></div>",
+      "css": ".ds-amounts { display:grid; grid-template-columns:repeat(4,1fr); gap:.75rem; font-family:Figtree,Arial,sans-serif; } .ds-amount { padding:1rem .6rem; border:2px solid rgba(18,42,44,.2); border-radius:0; color:var(--ink,#122a2c); background:var(--white,#fff); text-align:center; font:700 1rem/1.2 Figtree,Arial,sans-serif; cursor:pointer; transition:color .2s ease,background .2s ease,border-color .2s ease; } .ds-amount:hover { border-color:var(--madder,#b83f31); } .ds-amount-selected { color:var(--white,#fff); border-color:var(--madder,#b83f31); background:var(--madder,#b83f31); } .ds-amount:focus-visible { outline:3px solid var(--sun,#edb957); outline-offset:3px; }"
+    },
+    {
+      "name": "Custom Amount Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Square, plainly labeled currency field with indigo and sun focus treatment.",
+      "html": "<label class=\"ds-field\" for=\"ds-custom-amount\">Custom amount (USD)<span><b aria-hidden=\"true\">$</b><input id=\"ds-custom-amount\" inputmode=\"decimal\" placeholder=\"75\"></span></label>",
+      "css": ".ds-field { display:block; color:var(--ink,#122a2c); font:700 .8rem/1.2 Figtree,Arial,sans-serif; letter-spacing:.08em; text-transform:uppercase; } .ds-field>span { display:flex; align-items:center; margin-top:.55rem; border:2px solid rgba(18,42,44,.2); border-radius:0; background:var(--white,#fff); } .ds-field b { padding-left:1rem; font-size:1.15rem; } .ds-field input { min-width:0; width:100%; border:0; padding:.85rem .8rem; color:var(--ink,#122a2c); background:transparent; font:600 1.1rem Figtree,Arial,sans-serif; } .ds-field input:focus { outline:0; } .ds-field>span:focus-within { border-color:var(--indigo,#24576f); outline:3px solid rgba(237,185,87,.55); } .ds-field input:disabled { opacity:.45; }"
+    },
+    {
+      "name": "Donation Working Card",
+      "kind": "card",
+      "refersTo": "donation-card",
+      "description": "Square linen work surface that gathers donation controls above an indigo field.",
+      "html": "<section class=\"ds-donation-card\"><p class=\"ds-eyebrow\">Choose a one-time amount</p><div class=\"ds-card-rule\"><strong>$50 selected</strong><span>General family-relief fund</span></div><button>Continue to secure checkout <span aria-hidden=\"true\">→</span></button></section>",
+      "css": ".ds-donation-card { max-width:34rem; padding:2.2rem; border-radius:0; color:var(--ink,#122a2c); background:var(--linen,#f5f1e7); box-shadow:18px 22px 34px rgba(18,42,44,.3); font-family:Figtree,Arial,sans-serif; } .ds-eyebrow { margin:0 0 1rem; font-size:.8rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; } .ds-card-rule { display:flex; justify-content:space-between; gap:1rem; padding:1rem 0; border-top:1px solid rgba(18,42,44,.2); border-bottom:1px solid rgba(18,42,44,.2); font-size:.9rem; } .ds-card-rule span { color:#536466; } .ds-donation-card button { display:flex; justify-content:space-between; width:100%; margin-top:1.5rem; padding:.95rem 1.15rem; border:0; border-radius:0; color:var(--ink,#122a2c); background:var(--sun,#edb957); font:700 1rem/1.2 Figtree,Arial,sans-serif; cursor:pointer; transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s ease; } .ds-donation-card button:hover { transform:translateY(-3px); box-shadow:0 10px 24px rgba(18,42,44,.18); } .ds-donation-card button:focus-visible { outline:3px solid var(--sun,#edb957); outline-offset:4px; }"
+    },
+    {
+      "name": "Status Slip",
+      "kind": "custom",
+      "description": "A compact paper note for transparent operational status.",
+      "html": "<aside class=\"ds-status\"><svg aria-hidden=\"true\" viewBox=\"0 0 40 40\"><circle cx=\"20\" cy=\"20\" r=\"15\"></circle><path d=\"M13 20.5l4.5 4.5L28 14.5\"></path></svg><p><strong>Contact channel in progress</strong><br>Messages will be published only when reliably monitored.</p></aside>",
+      "css": ".ds-status { display:flex; gap:1rem; max-width:30rem; padding:1.5rem; border-radius:0; color:var(--ink,#122a2c); background:var(--paper,#fffdf8); box-shadow:0 14px 30px rgba(18,42,44,.1); font:400 1rem/1.55 Figtree,Arial,sans-serif; } .ds-status svg { flex:0 0 40px; width:40px; height:40px; fill:none; stroke:var(--madder,#b83f31); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; } .ds-status p { margin:0; } .ds-status strong { font-size:.9rem; text-transform:uppercase; letter-spacing:.08em; }"
+    },
+    {
+      "name": "Priority Row",
+      "kind": "custom",
+      "description": "Ruled editorial program row with a simple field mark.",
+      "html": "<article class=\"ds-priority\"><span class=\"ds-priority-mark\" aria-hidden=\"true\"></span><div><h3>Emergency food</h3><p>Food and basic household provisions when immediate access has been disrupted.</p></div></article>",
+      "css": ".ds-priority { display:grid; grid-template-columns:58px 1fr; gap:1.25rem; padding:1.8rem 0; border-top:1px solid rgba(18,42,44,.42); border-bottom:1px solid rgba(18,42,44,.42); align-items:start; color:var(--ink,#122a2c); font:400 1rem/1.55 Figtree,Arial,sans-serif; } .ds-priority-mark { position:relative; display:block; width:33px; height:33px; margin-top:.08rem; border:3px solid var(--leaf,#456f47); border-radius:50%; } .ds-priority-mark::after { content:\"\"; position:absolute; right:-7px; bottom:-5px; width:9px; height:9px; border-radius:50%; background:var(--leaf,#456f47); } .ds-priority h3 { margin:0 0 .35rem; font:600 clamp(1.9rem,3.2vw,2.7rem)/.95 \"Barlow Condensed\",Arial,sans-serif; letter-spacing:-.025em; text-transform:uppercase; } .ds-priority p { max-width:46ch; margin:0; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Woven Relief Ledger",
+    "overview": "Hope of Light uses the visual language of a carefully kept field ledger: sturdy, human, and made to document practical work clearly. Warm textile-like grounds, stitched and dashed details, slightly rotated frames, and documentary photography create tactility without nostalgia or ornament for its own sake. Oversized condensed headings carry urgency; calm body copy, explicit captions, and disciplined information rows keep that urgency grounded in evidence.\n\nThe system should feel hopeful, grounded, collaborative, and clear. Its dignity comes from treating families, volunteers, gifts, and limitations with the same visual seriousness. Color is earthy and useful rather than sentimental; photography is framed as representative context rather than proof of undocumented outcomes; components are direct, square, and dependable.",
+    "keyCharacteristics": [
+      "Textile-inspired warm surfaces with thread, stitch, and frame details.",
+      "Sturdy editorial typography with compressed uppercase headlines and highly readable body copy.",
+      "Documentary photography that is visibly captioned, bordered, and treated as evidence.",
+      "Strong color-block sections that create rhythm without glossy effects.",
+      "Practical, square controls with clear focus, selected, loading, success, and disabled states.",
+      "Explicit language and hierarchy that communicate dignity without generic charity sentiment."
+    ],
+    "rules": [
+      { "name": "The Worked-Material Rule", "body": "Warm neutrals should read as linen, paper, canvas, or binding material; do not turn them into sterile gray application chrome.", "section": "colors" },
+      { "name": "The Accent-with-a-Job Rule", "body": "Madder, indigo, leaf, and sun must identify emphasis, region, state, or structure. Avoid scattering them as decoration without meaning.", "section": "colors" },
+      { "name": "The No-Charity-Pastel Rule", "body": "Do not soften the palette into sugary, generic nonprofit sentiment. Maintain earthy saturation and sufficient contrast.", "section": "colors" },
+      { "name": "The Statement-and-Evidence Rule", "body": "Condensed type makes the statement; Figtree supplies the evidence, conditions, and next action. Do not set explanatory paragraphs in the display face.", "section": "typography" },
+      { "name": "The Honest Emphasis Rule", "body": "Highlighted words may switch to madder or sun, but should not become italic, script, or ornamental. Emphasis stays sturdy and direct.", "section": "typography" },
+      { "name": "The Chapter-Field Rule", "body": "Each major section should read as one clear material and narrative field. Use a strong ground, image, or rule structure rather than several nested panels.", "section": "layout" },
+      { "name": "The Physical-Object Rule", "body": "Apply elevation only when an element behaves like a mounted photograph, paper card, temporary menu, or lifted control.", "section": "elevation" },
+      { "name": "The No-Gloss Rule", "body": "Do not use glassmorphism, blurred translucent panels, luminous gradients, or chrome-like highlights.", "section": "elevation" },
+      { "name": "The Square-Tool, Round-Mark Rule", "body": "Interactive tools remain square and dependable; circles belong to marks, indicators, and stitched motifs.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do use warm textile-inspired grounds, visible rules, dashed thread details, and mounted-print framing to create practical tactility.",
+      "Do pair large condensed statements with calm, specific Figtree explanations and visible caveats.",
+      "Do caption representative photography clearly and frame it as context rather than proof.",
+      "Do use square, high-contrast controls with complete hover, focus, selected, disabled, loading, error, and success states.",
+      "Do preserve strong mobile typography, generous breathing room, and a single clear narrative order.",
+      "Do communicate practical dignity through specificity, restraint, and honest evidence boundaries."
+    ],
+    "donts": [
+      "Don't use generic charity sentiment, heart motifs, pity-led copy, or sentimental visual shorthand.",
+      "Don't use exploitative imagery, distress close-ups, savior narratives, or photographs presented as undocumented program evidence.",
+      "Don't introduce glossy corporate styling, glass panels, default SaaS gradients, pill-shaped controls, or decorative 3D effects.",
+      "Don't add claims, impact totals, locations, testimonials, donation conversions, or tax-status language that are not supported by verified evidence.",
+      "Don't turn every content group into a floating card; preserve the broad editorial fields and ruled rows.",
+      "Don't scatter accent colors, shadows, rotation, or stitched details without a structural purpose."
+    ]
+  }
+}

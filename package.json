@@ -1,0 +1,15 @@
+{
+  "name": "hope-of-life-international",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "cf": "^0.15.0",
+    "wrangler": "^4.154.0"
+  }
+}

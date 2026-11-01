@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Campaign manager · Hope of Light</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/">← Public website</a>
+      <div><span>Hope of Light</span><small>Campaign manager</small></div>
+      <button id="logout" type="button" hidden>Lock manager</button>
+    </header>
+    <main>
+      <section class="login-panel" id="login-panel">
+        <p class="eyebrow">Private administration</p>
+        <h1>Manage fundraisers.</h1>
+        <p>Enter the administrator token configured for this website. It is kept only for this browser tab.</p>
+        <form id="login-form">
+          <label for="admin-token">Administrator token</label>
+          <input id="admin-token" type="password" autocomplete="current-password" required />
+          <button type="submit">Unlock manager →</button>
+          <p class="status" id="login-status" role="status"></p>
+        </form>
+      </section>
+
+      <div class="workspace" id="workspace" hidden>
+        <section class="overview">
+          <div><p class="eyebrow">Fundraising overview</p><h1>Campaigns</h1></div>
+          <div class="metrics"><article><strong id="campaign-count">0</strong><span>Campaigns</span></article><article><strong id="raised-total">$0</strong><span>Verified gifts</span></article></div>
+        </section>
+        <div class="layout">
+          <section class="panel editor">
+            <div class="panel-heading"><h2 id="editor-title">New campaign</h2><button id="reset-form" class="link-button" type="button">Clear</button></div>
+            <form id="campaign-form">
+              <input id="campaign-id" type="hidden" />
+              <label>Campaign title<input id="title" maxlength="120" required /></label>
+              <label>URL slug <span>auto-created if blank</span><input id="slug" maxlength="80" pattern="[a-z0-9-]+" /></label>
+              <label>Short summary<textarea id="summary" maxlength="280" rows="3" required></textarea></label>
+              <label>Full description<textarea id="description" maxlength="5000" rows="5"></textarea></label>
+              <div class="form-row">
+                <label>Goal (USD)<input id="goal" type="number" min="0" max="1000000000" step="1" value="0" /></label>
+                <label>Status<select id="status"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
+              </div>
+              <label>Image URL <span>optional HTTPS image</span><input id="image-url" type="url" inputmode="url" /></label>
+              <div class="form-row">
+                <label>Sort order<input id="sort-order" type="number" step="1" value="0" /></label>
+                <label class="check"><input id="featured" type="checkbox" /> Feature this campaign</label>
+              </div>
+              <button class="primary" type="submit" id="save-campaign">Create campaign</button>
+              <p class="status" id="form-status" role="status"></p>
+            </form>
+          </section>
+          <section class="panel listing">
+            <div class="panel-heading"><h2>All campaigns</h2><button id="refresh" class="link-button" type="button">Refresh</button></div>
+            <div id="campaign-list" class="campaign-list"></div>
+          </section>
+        </div>
+        <section class="panel sources-panel">
+          <div class="panel-heading"><div><h2>Stripe Payment Links</h2><p>Name each Stripe link and optionally credit it to a website campaign.</p></div><button id="sync-sources" class="link-button" type="button">Find Stripe links</button></div>
+          <div id="source-list" class="source-list"></div>
+        </section>
+        <section class="panel donations-panel">
+          <div class="panel-heading"><h2>Recent verified donations</h2><span>Latest 100</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Source</th><th>Campaign</th><th>Donor</th><th>Amount</th></tr></thead><tbody id="donation-list"></tbody></table></div>
+        </section>
+      </div>
+    </main>
+    <script src="admin.js"></script>
+  </body>
+</html>
