@@ -156,6 +156,31 @@ figcaption { font-size: .7rem; line-height: 1.35; letter-spacing: .025em; }
 .custom-amount input:focus { outline: 0; }
 .custom-amount > span:focus-within { border-color: var(--indigo); outline: 3px solid var(--indigo); outline-offset: 2px; }
 .custom-amount input:disabled { opacity: .45; }
+.payment-choice { margin-top: 1.7rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.payment-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.payment-heading h3 { margin: 0; font: 600 1.7rem/1 "Barlow Condensed", Arial, sans-serif; letter-spacing: -.02em; text-transform: uppercase; }
+.payment-heading > span { color: #536466; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.payment-helper { min-height: 1.25rem; margin: .75rem 0 0; color: #536466; font-size: .75rem; }
+.payment-methods { display: grid; gap: .65rem; margin-top: .8rem; }
+.payment-method { position: relative; min-height: 76px; display: grid; grid-template-columns: 42px minmax(0, 1fr) 22px; align-items: center; gap: .85rem; border: 2px solid var(--line); padding: .8rem; background: #fff; cursor: pointer; transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+.payment-method[hidden] { display: none !important; }
+.payment-method:hover { border-color: var(--indigo); }
+.payment-method.is-selected { border-color: var(--indigo); background: #f1f6f8; box-shadow: inset 4px 0 0 var(--indigo); }
+.payment-method:focus-within { outline: 3px solid var(--sun); outline-offset: 3px; }
+.payment-method > input { position: absolute; opacity: 0; pointer-events: none; }
+.payment-method-mark { width: 42px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--paper); font-weight: 800; }
+.card-mark { position: relative; }
+.card-mark::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 6px; background: var(--indigo); }
+.card-mark i { position: absolute; right: 5px; bottom: 5px; width: 10px; height: 3px; background: var(--sun); }
+.paypal-mark { border: 0; background: #ffc439; color: #003087; font-size: 1.15rem; }
+.wallet-mark { border-color: var(--line); background: var(--paper); color: var(--indigo); }
+.payment-method-copy { min-width: 0; display: grid; gap: .15rem; }
+.payment-method-copy strong { font-size: .92rem; }
+.payment-method-copy small { color: #536466; font-size: .74rem; line-height: 1.35; }
+.payment-radio { width: 20px; height: 20px; display: grid; place-items: center; border: 2px solid #7c8a8b; border-radius: 50%; }
+.payment-radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--indigo); transform: scale(0); transition: transform .18s ease; }
+.payment-method.is-selected .payment-radio { border-color: var(--indigo); }
+.payment-method.is-selected .payment-radio::after { transform: scale(1); }
 .donation-submit { width: 100%; margin-top: 1.5rem; }
 .donation-submit:disabled { cursor: wait; opacity: .68; transform: none; box-shadow: none; }
 .donation-submit.loading span { animation: pulse-arrow .8s ease-in-out infinite alternate; }
@@ -164,6 +189,24 @@ figcaption { font-size: .7rem; line-height: 1.35; letter-spacing: .025em; }
 .form-status.success { color: #2f6535; font-weight: 700; }
 .donation-card:has(.form-status.success) { box-shadow: 0 0 0 4px var(--leaf), 18px 22px 34px rgba(18, 42, 44, .3); }
 .checkout-note { margin: .5rem 0 0; color: #536466; font-size: .76rem; }
+.checkout-note a { font-weight: 700; text-underline-offset: .15rem; }
+.embedded-checkout-shell[hidden] { display: none; }
+.embedded-checkout-shell { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); background: #fff; }
+.embedded-checkout-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.embedded-checkout-heading span { color: #536466; font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.checkout-summary { display: grid; gap: .15rem; }
+.checkout-summary strong { color: var(--ink); font-size: 1.7rem; line-height: 1; }
+.embedded-checkout-heading h3 { margin: .2rem 0 0; font: 600 1.75rem/1 "Barlow Condensed", Arial, sans-serif; letter-spacing: -.02em; text-transform: uppercase; }
+.change-donation-button { min-height: 44px; border: 0; padding: .5rem; background: transparent; color: var(--indigo); cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: .2rem; }
+.donation-card.is-checking-out > fieldset,
+.donation-card.is-checking-out > .custom-amount,
+.donation-card.is-checking-out > .payment-choice,
+.donation-card.is-checking-out > .donation-submit,
+.donation-card.is-complete > fieldset,
+.donation-card.is-complete > .custom-amount,
+.donation-card.is-complete > .payment-choice,
+.donation-card.is-complete > .donation-submit { display: none; }
+#stripe-checkout { min-height: 320px; }
 @keyframes pulse-arrow { to { transform: translateX(.35rem); } }
 
 .connect { padding: 7rem max(2.5rem, calc((100vw - var(--content)) / 2)); display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; background: var(--linen); }
@@ -343,6 +386,7 @@ footer { background: var(--ink); color: #f7f3ea; padding: 3rem max(2.5rem, calc(
   .fund-facts div { grid-template-columns: 1fr; gap: .25rem; }
   .amount-options { grid-template-columns: repeat(2, 1fr); }
   .donation-card { padding: 1.4rem; }
+  .payment-heading { align-items: flex-start; }
   .selected-campaign { margin: -1.4rem -1.4rem 1.5rem; padding: 1rem 1.4rem; }
   .donation-submit { gap: 1rem; }
   .service-photo { min-height: 340px; }

@@ -1,6 +1,6 @@
 # Fundraising backend
 
-The website now uses a Cloudflare Worker, a D1 database, and Stripe Checkout to manage multiple fundraising campaigns.
+The website uses a Cloudflare Worker, a D1 database, Stripe Checkout, and PayPal Checkout to manage general and campaign donations.
 
 ## What is included
 
@@ -10,6 +10,7 @@ The website now uses a Cloudflare Worker, a D1 database, and Stripe Checkout to 
 - Draft, active, and archived campaign states
 - Campaign ordering, featured status, goals, descriptions, and optional images
 - Stripe webhook verification and idempotent donation recording
+- PayPal order capture, verified webhooks, and idempotent donation recording
 - Recent verified-donation view in the campaign manager
 - Donation-source tracking for website campaigns, general website gifts, and individual Stripe Payment Links
 - Friendly names and optional campaign mapping for each Stripe Payment Link
@@ -34,10 +35,14 @@ npx cf d1 migrations apply 4f303d5e-a73b-4068-bc6b-2e791d0dc35a
 The deployed Worker needs these secrets:
 
 - `STRIPE_SECRET_KEY`: the Stripe restricted or secret API key already used for Checkout
+- `STRIPE_PUBLISHABLE_KEY`: the matching Stripe publishable key, beginning with `pk_`, used only to initialize Stripe.js in the donor's browser
 - `STRIPE_WEBHOOK_SECRET`: the signing secret for the webhook endpoint, beginning with `whsec_`
+- `PAYPAL_CLIENT_ID`: the live PayPal REST app client ID
+- `PAYPAL_CLIENT_SECRET`: the matching live PayPal REST app secret
+- `PAYPAL_ENABLED`: non-secret activation flag; keep `false` until the live account is approved and credentials are bound
 - `ADMIN_API_TOKEN`: a long, unique token used to unlock `/admin.html`
 
-Keep all three out of source control. Configure them through Cloudflare's secret workflow before deploying.
+Keep secret values out of source control. Configure them through Cloudflare's secret workflow before deploying. The Stripe publishable key is intentionally public and may be configured as a plain binding.
 
 ## Donation notification email
 
@@ -63,6 +68,16 @@ In Stripe's **Create an event destination** screen:
 
 Selecting every Stripe event is unnecessary for this backend.
 
+## PayPal checkout and webhook
+
+PayPal orders are created and captured on the server. The browser receives only PayPal's approval URL; it never receives the PayPal client secret or access token. On first use, the Worker finds or creates the canonical webhook at:
+
+```text
+https://hopeoflifeinternational.org/api/paypal/webhook
+```
+
+The webhook signature is verified through PayPal before any event is processed. The configured REST app must be live, belong to the receiving PayPal business account, and permit Orders and Webhooks API access. Keep `PAYPAL_ENABLED=false` during account review. After approval, bind both live credentials, complete a sandbox/live readiness review, apply migration `0007`, and change the flag to `true`. The donation pages expose PayPal only when the flag and both credentials are present.
+
 ## Administrator workflow
 
 1. Open `https://hopeoflifeinternational.org/admin.html`.
@@ -82,7 +97,12 @@ Public:
 - `GET /api/campaigns`
 - `GET /api/campaigns/:slug`
 - `POST /api/create-checkout-session`
+- `POST /api/create-embedded-checkout-session`
+- `GET /api/checkout-session-status?session_id=cs_…`
+- `POST /api/create-paypal-order`
+- `POST /api/capture-paypal-order`
 - `POST /api/stripe/webhook`
+- `POST /api/paypal/webhook`
 
 Administrator bearer token required:
 

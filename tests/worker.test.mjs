@@ -11,6 +11,11 @@ const env = {
   },
 };
 
+const embeddedEnv = {
+  ...env,
+  STRIPE_PUBLISHABLE_KEY: "pk_test_placeholder",
+};
+
 function donationRequest(amount, headers = {}) {
   return new Request("https://hopeoflifeinternational.org/api/create-checkout-session", {
     method: "POST",
@@ -50,6 +55,78 @@ test("creates a one-time USD Stripe Checkout Session", async () => {
     assert.equal(stripeBody.get("line_items[0][quantity]"), "1");
     assert.equal(stripeBody.get("success_url"), "https://hopeoflifeinternational.org/donate/?donation=success#donation-form");
     assert.equal(stripeBody.get("cancel_url"), "https://hopeoflifeinternational.org/donate/?donation=cancelled#donation-form");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("creates an embedded Stripe Checkout Session without redirect URLs", async () => {
+  const originalFetch = globalThis.fetch;
+  let stripeRequest;
+  globalThis.fetch = async (input, init) => {
+    stripeRequest = { input, init };
+    return Response.json({ client_secret: "cs_test_embedded_secret_example" });
+  };
+
+  try {
+    const response = await worker.fetch(new Request("https://hopeoflifeinternational.org/api/create-embedded-checkout-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://hopeoflifeinternational.org" },
+      body: JSON.stringify({ amount: 5_000 }),
+    }), embeddedEnv);
+    const result = await response.json();
+    const stripeBody = new URLSearchParams(stripeRequest.init.body);
+
+    assert.equal(response.status, 200);
+    assert.equal(result.clientSecret, "cs_test_embedded_secret_example");
+    assert.equal(result.publishableKey, "pk_test_placeholder");
+    assert.equal(stripeRequest.init.headers["Stripe-Version"], "2026-02-25.clover");
+    assert.equal(stripeBody.get("ui_mode"), "embedded");
+    assert.equal(stripeBody.get("payment_method_types[]"), null);
+    assert.equal(stripeBody.get("return_url"), "https://hopeoflifeinternational.org/donate/?donation=return&session_id={CHECKOUT_SESSION_ID}#donation-form");
+    assert.equal(stripeBody.get("success_url"), null);
+    assert.equal(stripeBody.get("cancel_url"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("requires a publishable key before creating embedded Checkout", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("Stripe must not be called without the publishable key"); };
+  try {
+    const response = await worker.fetch(new Request("https://hopeoflifeinternational.org/api/create-embedded-checkout-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://hopeoflifeinternational.org" },
+      body: JSON.stringify({ amount: 5_000 }),
+    }), env);
+    assert.equal(response.status, 503);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("confirms an embedded Checkout Session server-side", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    assert.equal(String(input), "https://api.stripe.com/v1/checkout/sessions/cs_test_confirm123");
+    assert.match(init.headers.Authorization, /^Basic /);
+    return Response.json({
+      id: "cs_test_confirm123",
+      status: "complete",
+      payment_status: "paid",
+      customer_details: { email: "donor@example.com" },
+      metadata: { source: "website" },
+    });
+  };
+  try {
+    const response = await worker.fetch(new Request(
+      "https://hopeoflifeinternational.org/api/checkout-session-status?session_id=cs_test_confirm123",
+      { headers: { Origin: "https://hopeoflifeinternational.org" } },
+    ), env);
+    const result = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(result, { status: "complete", paymentStatus: "paid", customerEmail: "donor@example.com" });
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -107,6 +184,20 @@ test("returns explicit API route errors", async () => {
   assert.equal(missingResponse.status, 404);
 });
 
+test("exposes PayPal only when activation and live credentials are present", async () => {
+  const unavailable = await worker.fetch(
+    new Request("https://hopeoflifeinternational.org/api/payment-options"),
+    env,
+  );
+  const available = await worker.fetch(
+    new Request("https://hopeoflifeinternational.org/api/payment-options"),
+    { ...env, PAYPAL_CLIENT_ID: "client-id", PAYPAL_CLIENT_SECRET: "client-secret", PAYPAL_ENABLED: "true" },
+  );
+
+  assert.deepEqual(await unavailable.json(), { paypal: false });
+  assert.deepEqual(await available.json(), { paypal: true });
+});
+
 test("attaches an active campaign to Stripe Checkout", async () => {
   const originalFetch = globalThis.fetch;
   let stripeBody;
@@ -148,6 +239,149 @@ test("attaches an active campaign to Stripe Checkout", async () => {
     assert.equal(stripeBody.get("metadata[show_name]"), "true");
     assert.equal(stripeBody.get("success_url"), "https://hopeoflifeinternational.org/fundraiser/school-library/donate/?donation=success&campaign=school-library#donation-form");
     assert.equal(stripeBody.get("cancel_url"), "https://hopeoflifeinternational.org/fundraiser/school-library/donate/?donation=cancelled&campaign=school-library#donation-form");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("creates a campaign PayPal order without exposing credentials to the browser", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (input, init = {}) => {
+    requests.push({ input: String(input), init });
+    if (String(input).endsWith("/v1/oauth2/token")) return Response.json({ access_token: "access-token" });
+    if (String(input).endsWith("/v2/checkout/orders")) return Response.json({
+      id: "PAYPALORDER12345",
+      status: "CREATED",
+      links: [{ rel: "payer-action", href: "https://www.paypal.com/checkoutnow?token=PAYPALORDER12345" }],
+    }, { status: 201 });
+    throw new Error(`Unexpected PayPal request: ${input}`);
+  };
+  const statements = [];
+  const paypalEnv = {
+    ...env,
+    PAYPAL_CLIENT_ID: "client-id",
+    PAYPAL_CLIENT_SECRET: "client-secret",
+    PAYPAL_ENABLED: "true",
+    DB: {
+      prepare(sql) {
+        return {
+          first: async () => {
+            if (sql.includes("FROM payment_provider_settings")) return { webhook_id: "WH-TEST" };
+            return null;
+          },
+          bind(...params) {
+            return {
+              first: async () => {
+                if (sql.includes("FROM campaigns")) return { id: "campaign-1", slug: "school-library", title: "School Library", currency: "usd" };
+                return null;
+              },
+              run: async () => { statements.push({ sql, params }); },
+            };
+          },
+        };
+      },
+    },
+  };
+
+  try {
+    const response = await worker.fetch(new Request("https://hopeoflifeinternational.org/api/create-paypal-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://hopeoflifeinternational.org" },
+      body: JSON.stringify({
+        amount: 7_500,
+        campaignSlug: "school-library",
+        returnPath: "/fundraiser/school-library/donate/",
+        publicName: "Grace K.",
+        showName: true,
+      }),
+    }), paypalEnv);
+    const result = await response.json();
+    const orderRequest = requests.find((request) => request.input.endsWith("/v2/checkout/orders"));
+    const payload = JSON.parse(orderRequest.init.body);
+
+    assert.equal(response.status, 200);
+    assert.equal(result.url, "https://www.paypal.com/checkoutnow?token=PAYPALORDER12345");
+    assert.equal(payload.intent, "CAPTURE");
+    assert.equal(payload.purchase_units[0].amount.value, "75.00");
+    assert.equal(payload.purchase_units[0].amount.currency_code, "USD");
+    assert.equal(payload.purchase_units[0].custom_id, "campaign-1");
+    assert.equal(payload.payment_source.paypal.experience_context.shipping_preference, "NO_SHIPPING");
+    assert.equal(payload.payment_source.paypal.experience_context.return_url,
+      "https://hopeoflifeinternational.org/fundraiser/school-library/donate/?paypal=approved");
+    assert.equal(statements.length, 1);
+    assert.doesNotMatch(JSON.stringify(result), /client-secret|access-token/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("captures an approved PayPal order and records the verified settlement", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.endsWith("/v1/oauth2/token")) return Response.json({ access_token: "access-token" });
+    if (url.endsWith("/v2/checkout/orders/PAYPALORDER12345/capture")) return Response.json({
+      id: "PAYPALORDER12345",
+      status: "COMPLETED",
+      payer: { email_address: "donor@example.com", name: { given_name: "A", surname: "Donor" } },
+      purchase_units: [{ payments: { captures: [{ id: "CAPTURE12345", status: "COMPLETED" }] } }],
+    }, { status: 201 });
+    if (url.endsWith("/v2/payments/captures/CAPTURE12345")) return Response.json({
+      id: "CAPTURE12345",
+      status: "COMPLETED",
+      amount: { currency_code: "USD", value: "75.00" },
+      seller_receivable_breakdown: {
+        gross_amount: { currency_code: "USD", value: "75.00" },
+        paypal_fee: { currency_code: "USD", value: "2.50" },
+        net_amount: { currency_code: "USD", value: "72.50" },
+      },
+    });
+    throw new Error(`Unexpected PayPal request: ${url}`);
+  };
+  const batches = [];
+  const paypalEnv = {
+    ...env,
+    PAYPAL_CLIENT_ID: "client-id",
+    PAYPAL_CLIENT_SECRET: "client-secret",
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...params) {
+            return {
+              first: async () => {
+                if (sql.includes("SELECT status, capture_id FROM paypal_orders")) return { status: "CREATED", capture_id: null };
+                if (sql.includes("SELECT order_id, campaign_id")) return {
+                  order_id: "PAYPALORDER12345", campaign_id: null, amount_cents: 7500,
+                  currency: "usd", public_name: null, is_anonymous: 1, status: "CREATED",
+                };
+                if (sql.includes("donation_notification_routes")) return null;
+                return null;
+              },
+              run: async () => ({ success: true, params }),
+            };
+          },
+        };
+      },
+      batch: async (statements) => { batches.push(statements); return statements.map(() => ({ success: true })); },
+    },
+  };
+
+  try {
+    const response = await worker.fetch(new Request("https://hopeoflifeinternational.org/api/capture-paypal-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://hopeoflifeinternational.org" },
+      body: JSON.stringify({ orderId: "PAYPALORDER12345" }),
+    }), paypalEnv);
+    const result = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(result, { completed: true, orderId: "PAYPALORDER12345", captureId: "CAPTURE12345" });
+    assert.equal(batches.length, 1);
+    assert.equal(batches[0].length, 2);
+    assert.equal(calls.filter((call) => call.url.endsWith("/capture")).length, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }

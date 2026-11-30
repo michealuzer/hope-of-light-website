@@ -240,6 +240,12 @@ Amount choices are square, bordered selection controls rather than rounded pills
 - **Disabled:** Lower the input content opacity while retaining its structural border and label.
 - **Error / Success:** Error text uses a deep madder tone; success text uses a deep leaf tone and may add a 4px Leaf Green outline to the containing form.
 
+### Provider-Owned Payment Selection
+
+The amount step leads to Stripe’s hosted Checkout page. Never draw decorative or imitation payment-method badges before checkout; describe the handoff clearly with a prominent **Donate securely** action.
+
+Stripe’s hosted Checkout presents the methods eligible for the current device, browser, region, currency, and Stripe account configuration. Never promise a wallet universally, and never add Venmo while PayPal services are out of scope. Keep the amount-selection page in the Woven Relief Ledger system, then let Stripe own the payment-entry experience.
+
 ### Navigation
 
 Desktop navigation is a quiet row of compact semibold links. Hover draws a 2px Madder Thread underline from left to right over 350ms using the established ease-out curve. At 800px and below, navigation becomes a white, vertically stacked paper menu positioned below the header with a low shadow; the square menu trigger remains visible in the header.

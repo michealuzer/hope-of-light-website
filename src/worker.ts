@@ -3,6 +3,9 @@ const MAX_DONATION_CENTS = 1_000_000;
 const MAX_JSON_BYTES = 32_768;
 const MAX_WEBHOOK_BYTES = 1_048_576;
 const STRIPE_API_VERSION = "2026-10-28.endive";
+const STRIPE_EMBEDDED_API_VERSION = "2026-02-25.clover";
+const PAYPAL_API_BASE = "https://api-m.paypal.com";
+const PAYPAL_WEBHOOK_URL = "https://hopeoflifeinternational.org/api/paypal/webhook";
 const DONATION_EMAIL_FROM = "donations@hopeoflifeinternational.org";
 
 type CampaignStatus = "draft" | "active" | "archived";
@@ -22,7 +25,12 @@ type DonationRequest = {
   amount?: unknown; campaignSlug?: unknown; returnPath?: unknown;
   publicName?: unknown; showName?: unknown;
 };
-type StripeCheckoutSession = { url?: string; error?: { message?: string; type?: string } };
+type StripeCheckoutSession = {
+  id?: string; url?: string; client_secret?: string; status?: string; payment_status?: string;
+  customer_details?: { email?: string | null } | null;
+  metadata?: { source?: string; campaign_id?: string; campaign_slug?: string };
+  error?: { message?: string; type?: string };
+};
 type StripePaymentLinkList = {
   data?: Array<{
     id?: string; url?: string; active?: boolean;
@@ -45,6 +53,32 @@ type StripeEvent = {
 type DonationNotificationRoute = {
   id: string; label: string; recipient_email: string;
 };
+type PayPalMoney = { currency_code?: string; value?: string };
+type PayPalCapture = {
+  id?: string; status?: string; amount?: PayPalMoney;
+  seller_receivable_breakdown?: {
+    gross_amount?: PayPalMoney; paypal_fee?: PayPalMoney; net_amount?: PayPalMoney;
+  };
+  supplementary_data?: { related_ids?: { order_id?: string; capture_id?: string } };
+};
+type PayPalOrder = {
+  id?: string; status?: string;
+  payer?: { email_address?: string; name?: { given_name?: string; surname?: string } };
+  purchase_units?: Array<{
+    reference_id?: string; custom_id?: string; amount?: PayPalMoney;
+    payments?: { captures?: PayPalCapture[] };
+  }>;
+  links?: Array<{ href?: string; rel?: string; method?: string }>;
+  name?: string; message?: string; details?: Array<{ issue?: string; description?: string }>;
+};
+type PayPalEvent = {
+  id?: string; event_type?: string;
+  resource?: PayPalOrder & PayPalCapture;
+};
+type PayPalOrderRow = {
+  order_id: string; campaign_id: string | null; amount_cents: number; currency: string;
+  public_name: string | null; is_anonymous: number; status: string;
+};
 type StripeBalanceTransaction = {
   id?: string; amount?: number; fee?: number; net?: number; currency?: string; status?: string;
   fee_details?: Array<{ amount?: number; currency?: string; description?: string; type?: string }>;
@@ -65,6 +99,10 @@ function json(body: unknown, status = 200, extraHeaders: HeadersInit = {}): Resp
 
 function methodNotAllowed(...methods: string[]): Response {
   return json({ error: "Method not allowed." }, 405, { Allow: methods.join(", ") });
+}
+
+function paymentOptions(env: Env): Response {
+  return json({ paypal: env.PAYPAL_ENABLED === "true" && Boolean(env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET) });
 }
 
 function validAmount(value: unknown): value is number {
@@ -394,7 +432,7 @@ async function updateFundraisingSource(id: string, request: Request, env: Env): 
   return json({ source: { id, label, campaignId } });
 }
 
-async function createCheckoutSession(request: Request, env: Env): Promise<Response> {
+async function createCheckoutSession(request: Request, env: Env, embedded = false): Promise<Response> {
   if (!isSameOrigin(request)) return json({ error: "This request must come from the Hope of Light website." }, 403);
   const body = await readJson<DonationRequest>(request);
   if (!body || !validAmount(body.amount)) return json({ error: "Donation amount must be between $5 and $10,000 USD." }, 400);
@@ -415,6 +453,10 @@ async function createCheckoutSession(request: Request, env: Env): Promise<Respon
     console.error(JSON.stringify({ event: "stripe_config_missing" }));
     return json({ error: "Donations are temporarily unavailable. Please try again later." }, 503);
   }
+  if (embedded && !env.STRIPE_PUBLISHABLE_KEY) {
+    console.error(JSON.stringify({ event: "stripe_publishable_key_missing" }));
+    return json({ error: "Embedded donations are temporarily unavailable. Please try again later." }, 503);
+  }
   const requestUrl = new URL(request.url);
   const returnQuery = campaign ? `&campaign=${encodeURIComponent(campaign.slug)}` : "";
   const fundraiserPath = campaign ? `/fundraiser/${campaign.slug}/` : null;
@@ -423,14 +465,19 @@ async function createCheckoutSession(request: Request, env: Env): Promise<Respon
     ? String(body.returnPath) : "/donate/";
   const stripeBody = new URLSearchParams({
     mode: "payment", submit_type: "donate",
-    success_url: `${requestUrl.origin}${returnPath}?donation=success${returnQuery}#donation-form`,
-    cancel_url: `${requestUrl.origin}${returnPath}?donation=cancelled${returnQuery}#donation-form`,
     "line_items[0][price_data][currency]": campaign?.currency ?? "usd",
     "line_items[0][price_data][unit_amount]": String(body.amount),
     "line_items[0][price_data][product_data][name]": campaign ? `Donation: ${campaign.title}` : "Donation to Hope of Light International Foundation",
     "line_items[0][quantity]": "1", "metadata[source]": "website",
     "payment_intent_data[metadata][source]": "website",
   });
+  if (embedded) {
+    stripeBody.set("ui_mode", "embedded");
+    stripeBody.set("return_url", `${requestUrl.origin}${returnPath}?donation=return&session_id={CHECKOUT_SESSION_ID}${returnQuery}#donation-form`);
+  } else {
+    stripeBody.set("success_url", `${requestUrl.origin}${returnPath}?donation=success${returnQuery}#donation-form`);
+    stripeBody.set("cancel_url", `${requestUrl.origin}${returnPath}?donation=cancelled${returnQuery}#donation-form`);
+  }
   if (campaign) {
     stripeBody.set("client_reference_id", campaign.id);
     stripeBody.set("metadata[campaign_id]", campaign.id);
@@ -446,7 +493,8 @@ async function createCheckoutSession(request: Request, env: Env): Promise<Respon
     stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
       headers: { Authorization: `Basic ${btoa(`${env.STRIPE_SECRET_KEY}:`)}`, "Content-Type": "application/x-www-form-urlencoded",
-        "Idempotency-Key": crypto.randomUUID(), "Stripe-Version": STRIPE_API_VERSION },
+        "Idempotency-Key": crypto.randomUUID(),
+        "Stripe-Version": embedded ? STRIPE_EMBEDDED_API_VERSION : STRIPE_API_VERSION },
       body: stripeBody,
     });
   } catch (error) {
@@ -460,10 +508,14 @@ async function createCheckoutSession(request: Request, env: Env): Promise<Respon
     console.error(JSON.stringify({ event: "stripe_invalid_response", status: stripeResponse.status, requestId: stripeRequestId }));
     return json({ error: "Stripe returned an invalid response. Please try again." }, 502);
   }
-  if (!stripeResponse.ok || !session.url) {
+  const validSession = embedded ? Boolean(session.client_secret) : Boolean(session.url);
+  if (!stripeResponse.ok || !validSession) {
     console.error(JSON.stringify({ event: "stripe_checkout_error", status: stripeResponse.status, requestId: stripeRequestId,
       type: session.error?.type, message: session.error?.message }));
     return json({ error: "Stripe could not start checkout. Please try again." }, 502);
+  }
+  if (embedded) {
+    return json({ clientSecret: session.client_secret, publishableKey: env.STRIPE_PUBLISHABLE_KEY });
   }
   try {
     const checkoutUrl = new URL(session.url);
@@ -472,6 +524,313 @@ async function createCheckoutSession(request: Request, env: Env): Promise<Respon
   } catch {
     console.error(JSON.stringify({ event: "stripe_checkout_url_rejected" }));
     return json({ error: "Stripe returned an invalid checkout address." }, 502);
+  }
+}
+
+async function getCheckoutSessionStatus(request: Request, env: Env): Promise<Response> {
+  if (!isSameOrigin(request)) return json({ error: "This request must come from the Hope of Light website." }, 403);
+  if (!env.STRIPE_SECRET_KEY) return json({ error: "Payment confirmation is temporarily unavailable." }, 503);
+  const sessionId = new URL(request.url).searchParams.get("session_id") ?? "";
+  if (!/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(sessionId)) return json({ error: "Enter a valid Checkout Session." }, 400);
+  const response = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+    headers: {
+      Authorization: `Basic ${btoa(`${env.STRIPE_SECRET_KEY}:`)}`,
+      "Stripe-Version": STRIPE_API_VERSION,
+    },
+  });
+  let session: StripeCheckoutSession;
+  try { session = await response.json<StripeCheckoutSession>(); }
+  catch { return json({ error: "Stripe returned an invalid confirmation response." }, 502); }
+  if (!response.ok || session.metadata?.source !== "website") {
+    console.error(JSON.stringify({ event: "stripe_session_status_failed", status: response.status,
+      requestId: response.headers.get("Request-Id"), type: session.error?.type }));
+    return json({ error: "This donation could not be confirmed." }, response.ok ? 404 : 502);
+  }
+  return json({
+    status: session.status,
+    paymentStatus: session.payment_status,
+    customerEmail: session.customer_details?.email ?? null,
+  });
+}
+
+function centsFromPayPalMoney(money: PayPalMoney | undefined): number | null {
+  if (!money?.value || !/^\d+(?:\.\d{1,2})?$/.test(money.value)) return null;
+  const [whole, fraction = ""] = money.value.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+async function getPayPalAccessToken(env: Env): Promise<string> {
+  if (!env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) throw new Error("PayPal API credentials are unavailable.");
+  const response = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${btoa(`${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`)}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body: "grant_type=client_credentials",
+  });
+  const result = await response.json<{ access_token?: string; error?: string; error_description?: string }>();
+  if (!response.ok || !result.access_token) {
+    console.error(JSON.stringify({ event: "paypal_auth_failed", status: response.status,
+      error: result.error, description: result.error_description }));
+    throw new Error("PayPal authentication failed.");
+  }
+  return result.access_token;
+}
+
+async function ensurePayPalWebhook(env: Env, accessToken: string): Promise<string> {
+  const configured = await env.DB.prepare(
+    "SELECT webhook_id FROM payment_provider_settings WHERE provider = 'paypal'",
+  ).first<{ webhook_id: string | null }>();
+  if (configured?.webhook_id) return configured.webhook_id;
+
+  const listResponse = await fetch(`${PAYPAL_API_BASE}/v1/notifications/webhooks`, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+  });
+  const list = await listResponse.json<{ webhooks?: Array<{ id?: string; url?: string }> }>();
+  let webhookId = listResponse.ok
+    ? list.webhooks?.find((webhook) => webhook.url === PAYPAL_WEBHOOK_URL)?.id
+    : undefined;
+  if (!webhookId) {
+    const createResponse = await fetch(`${PAYPAL_API_BASE}/v1/notifications/webhooks`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        url: PAYPAL_WEBHOOK_URL,
+        event_types: [
+          "CHECKOUT.ORDER.APPROVED",
+          "CHECKOUT.PAYMENT-APPROVAL.REVERSED",
+          "PAYMENT.CAPTURE.PENDING",
+          "PAYMENT.CAPTURE.COMPLETED",
+          "PAYMENT.CAPTURE.DENIED",
+          "PAYMENT.CAPTURE.REFUNDED",
+          "PAYMENT.CAPTURE.REVERSED",
+        ].map((name) => ({ name })),
+      }),
+    });
+    const created = await createResponse.json<{ id?: string; name?: string; message?: string }>();
+    if (!createResponse.ok || !created.id) {
+      console.error(JSON.stringify({ event: "paypal_webhook_setup_failed", status: createResponse.status,
+        name: created.name, message: created.message }));
+      throw new Error("PayPal webhook setup failed.");
+    }
+    webhookId = created.id;
+  }
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO payment_provider_settings (provider, webhook_id, created_at, updated_at)
+    VALUES ('paypal', ?1, ?2, ?2)
+    ON CONFLICT(provider) DO UPDATE SET webhook_id = excluded.webhook_id, updated_at = excluded.updated_at`)
+    .bind(webhookId, now).run();
+  return webhookId;
+}
+
+async function createPayPalOrder(request: Request, env: Env): Promise<Response> {
+  if (!isSameOrigin(request)) return json({ error: "This request must come from the Hope of Light website." }, 403);
+  if (env.PAYPAL_ENABLED !== "true") return json({ error: "PayPal is not available yet. Please choose card payment." }, 503);
+  const body = await readJson<DonationRequest>(request);
+  if (!body || !validAmount(body.amount)) return json({ error: "Donation amount must be between $5 and $10,000 USD." }, 400);
+  if (body.campaignSlug !== undefined && typeof body.campaignSlug !== "string") return json({ error: "Choose a valid campaign." }, 400);
+  if (body.showName !== undefined && typeof body.showName !== "boolean") return json({ error: "Choose whether to display your name." }, 400);
+  const requestedPublicName = cleanString(body.publicName, 60);
+  if (body.publicName !== undefined && requestedPublicName === null) return json({ error: "Display name must be 60 characters or fewer." }, 400);
+  if (body.showName === true && !requestedPublicName) return json({ error: "Enter the name you want displayed publicly." }, 400);
+
+  let campaign: Pick<CampaignRow, "id" | "slug" | "title" | "currency"> | null = null;
+  if (body.campaignSlug) {
+    const now = new Date().toISOString();
+    campaign = await env.DB.prepare(`SELECT id, slug, title, currency FROM campaigns
+      WHERE slug = ?1 AND status = 'active' AND (starts_at IS NULL OR starts_at <= ?2)
+      AND (ends_at IS NULL OR ends_at >= ?2)`).bind(body.campaignSlug, now).first();
+    if (!campaign) return json({ error: "That campaign is not currently accepting donations." }, 404);
+  }
+
+  const requestUrl = new URL(request.url);
+  const fundraiserPath = campaign ? `/fundraiser/${campaign.slug}/` : null;
+  const campaignDonatePath = campaign ? `/fundraiser/${campaign.slug}/donate/` : null;
+  const returnPath = fundraiserPath && [fundraiserPath, campaignDonatePath].includes(String(body.returnPath))
+    ? String(body.returnPath) : "/donate/";
+  let accessToken: string;
+  try {
+    accessToken = await getPayPalAccessToken(env);
+    await ensurePayPalWebhook(env, accessToken);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "paypal_setup_error", message: error instanceof Error ? error.message : String(error) }));
+    return json({ error: "PayPal is temporarily unavailable. Please choose card payment or try again later." }, 503);
+  }
+
+  const currency = (campaign?.currency ?? "usd").toUpperCase();
+  const value = (body.amount / 100).toFixed(2);
+  const createResponse = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Prefer: "return=representation",
+      "PayPal-Request-Id": crypto.randomUUID(),
+    },
+    body: JSON.stringify({
+      intent: "CAPTURE",
+      purchase_units: [{
+        reference_id: campaign?.id ?? "website-general",
+        custom_id: campaign?.id ?? "website-general",
+        description: campaign ? `Donation: ${campaign.title}`.slice(0, 127) : "Donation to Hope of Light International Foundation",
+        amount: { currency_code: currency, value },
+      }],
+      payment_source: { paypal: { experience_context: {
+        brand_name: "Hope of Light International Foundation",
+        shipping_preference: "NO_SHIPPING",
+        user_action: "PAY_NOW",
+        return_url: `${requestUrl.origin}${returnPath}?paypal=approved`,
+        cancel_url: `${requestUrl.origin}${returnPath}?paypal=cancelled`,
+      } } },
+    }),
+  });
+  const order = await createResponse.json<PayPalOrder>();
+  const approvalUrl = order.links?.find((link) => ["payer-action", "approve"].includes(link.rel ?? ""))?.href;
+  if (!createResponse.ok || !order.id || !approvalUrl) {
+    console.error(JSON.stringify({ event: "paypal_order_create_failed", status: createResponse.status,
+      name: order.name, message: order.message, issue: order.details?.[0]?.issue }));
+    return json({ error: "PayPal could not start checkout. Please try again." }, 502);
+  }
+  let safeApprovalUrl: URL;
+  try {
+    safeApprovalUrl = new URL(approvalUrl);
+    if (safeApprovalUrl.protocol !== "https:" || !(safeApprovalUrl.hostname === "paypal.com" || safeApprovalUrl.hostname.endsWith(".paypal.com"))) {
+      throw new Error("Rejected PayPal host");
+    }
+  } catch {
+    return json({ error: "PayPal returned an invalid checkout address." }, 502);
+  }
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO paypal_orders (
+      order_id, campaign_id, amount_cents, currency, public_name, is_anonymous, status, created_at, updated_at
+    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'CREATED', ?7, ?7)`)
+    .bind(order.id, campaign?.id ?? null, body.amount, currency.toLowerCase(),
+      body.showName === true ? requestedPublicName : null, body.showName === true ? 0 : 1, now).run();
+  return json({ url: safeApprovalUrl.toString() });
+}
+
+async function getPayPalOrder(orderId: string, accessToken: string): Promise<PayPalOrder> {
+  const response = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders/${encodeURIComponent(orderId)}`, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+  });
+  const order = await response.json<PayPalOrder>();
+  if (!response.ok) throw new Error(`PayPal order lookup failed (${response.status}).`);
+  return order;
+}
+
+async function getPayPalCapture(captureId: string, accessToken: string): Promise<PayPalCapture> {
+  const response = await fetch(`${PAYPAL_API_BASE}/v2/payments/captures/${encodeURIComponent(captureId)}`, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+  });
+  const capture = await response.json<PayPalCapture>();
+  if (!response.ok) throw new Error(`PayPal capture lookup failed (${response.status}).`);
+  return capture;
+}
+
+async function recordPayPalOrder(env: Env, order: PayPalOrder, accessToken: string): Promise<{ orderId: string; captureId: string }> {
+  if (!order.id || order.status !== "COMPLETED") throw new Error("PayPal has not completed this payment.");
+  const local = await env.DB.prepare(`SELECT order_id, campaign_id, amount_cents, currency, public_name, is_anonymous, status
+    FROM paypal_orders WHERE order_id = ?1`).bind(order.id).first<PayPalOrderRow>();
+  if (!local) throw new Error("This PayPal order does not belong to the website checkout.");
+  const embeddedCapture = order.purchase_units?.flatMap((unit) => unit.payments?.captures ?? [])
+    .find((capture) => capture.status === "COMPLETED");
+  if (!embeddedCapture?.id) throw new Error("PayPal did not return a completed capture.");
+  const capture = await getPayPalCapture(embeddedCapture.id, accessToken);
+  const grossCents = centsFromPayPalMoney(capture.seller_receivable_breakdown?.gross_amount ?? capture.amount);
+  const feeCents = centsFromPayPalMoney(capture.seller_receivable_breakdown?.paypal_fee);
+  const netCents = centsFromPayPalMoney(capture.seller_receivable_breakdown?.net_amount);
+  const currency = (capture.amount?.currency_code ?? local.currency).toLowerCase();
+  if (!capture.id || capture.status !== "COMPLETED" || grossCents !== local.amount_cents
+    || currency !== local.currency || feeCents === null || netCents === null) {
+    throw new Error("PayPal returned incomplete or mismatched settlement details.");
+  }
+  const donorName = [order.payer?.name?.given_name, order.payer?.name?.surname].filter(Boolean).join(" ").trim() || null;
+  const donorEmail = order.payer?.email_address?.trim() || null;
+  const now = new Date().toISOString();
+  let sourceType = "website_general";
+  let sourceId = "website-general";
+  let sourceLabel = "Website · General donation";
+  if (local.campaign_id) {
+    const campaign = await env.DB.prepare("SELECT slug, title FROM campaigns WHERE id = ?1")
+      .bind(local.campaign_id).first<{ slug: string; title: string }>();
+    sourceType = "website_campaign";
+    sourceId = local.campaign_id;
+    sourceLabel = `Website · ${campaign?.slug ?? "Campaign"}`;
+  }
+  const route = await env.DB.prepare(`SELECT id, label, recipient_email FROM donation_notification_routes
+    WHERE source_type = ?1 AND source_id = ?2 AND enabled = 1`).bind(sourceType, sourceId).first<DonationNotificationRoute>();
+  const donationId = `paypal:${order.id}`;
+  const statements: D1PreparedStatement[] = [
+    env.DB.prepare(`UPDATE paypal_orders SET status = 'COMPLETED', capture_id = ?2, payer_email = ?3,
+      payer_name = ?4, fee_cents = ?5, net_cents = ?6, completed_at = ?7, updated_at = ?7 WHERE order_id = ?1`)
+      .bind(order.id, capture.id, donorEmail, donorName, feeCents, netCents, now),
+    env.DB.prepare(`INSERT OR IGNORE INTO donations (
+      id, campaign_id, stripe_session_id, amount_cents, currency, status, donor_email, donor_name,
+      created_at, updated_at, source_type, source_id, source_label, public_name, is_anonymous,
+      payment_provider, provider_payment_id
+    ) VALUES (?1, ?2, ?1, ?3, ?4, 'paid', ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, 'paypal', ?13)`)
+      .bind(donationId, local.campaign_id, grossCents, currency, donorEmail, donorName, now,
+        sourceType, sourceId, sourceLabel, local.public_name, local.is_anonymous, capture.id),
+  ];
+  if (route) {
+    statements.push(env.DB.prepare(`INSERT OR IGNORE INTO donation_notification_deliveries (
+      donation_id, route_id, status, attempts, created_at, updated_at
+    ) VALUES (?1, ?2, 'pending', 0, ?3, ?3)`).bind(donationId, route.id, now));
+  }
+  await env.DB.batch(statements);
+  console.log(JSON.stringify({ event: "paypal_donation_recorded", orderId: order.id,
+    captureId: capture.id, campaignId: local.campaign_id, sourceType, sourceId }));
+  if (route) await sendPayPalDonationNotification(env, route, donationId, {
+    grossCents, feeCents, netCents, currency, donorName, donorEmail, captureId: capture.id!, receivedAt: now,
+  });
+  return { orderId: order.id, captureId: capture.id! };
+}
+
+async function completePayPalOrder(orderId: string, env: Env): Promise<{ orderId: string; captureId: string }> {
+  const local = await env.DB.prepare("SELECT status, capture_id FROM paypal_orders WHERE order_id = ?1")
+    .bind(orderId).first<{ status: string; capture_id: string | null }>();
+  if (!local) throw new Error("PayPal order not found.");
+  if (local.status === "COMPLETED" && local.capture_id) return { orderId, captureId: local.capture_id };
+  const accessToken = await getPayPalAccessToken(env);
+  const captureResponse = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json",
+      Prefer: "return=representation", "PayPal-Request-Id": `capture-${orderId}`,
+    },
+    body: "{}",
+  });
+  let order = await captureResponse.json<PayPalOrder>();
+  if (!captureResponse.ok) {
+    const alreadyCaptured = captureResponse.status === 422
+      && order.details?.some((detail) => detail.issue === "ORDER_ALREADY_CAPTURED");
+    if (!alreadyCaptured) {
+      console.error(JSON.stringify({ event: "paypal_capture_failed", orderId, status: captureResponse.status,
+        name: order.name, message: order.message, issue: order.details?.[0]?.issue }));
+      throw new Error("PayPal could not complete this donation.");
+    }
+    order = await getPayPalOrder(orderId, accessToken);
+  }
+  return recordPayPalOrder(env, order, accessToken);
+}
+
+async function capturePayPalOrder(request: Request, env: Env): Promise<Response> {
+  if (!isSameOrigin(request)) return json({ error: "This request must come from the Hope of Light website." }, 403);
+  const body = await readJson<{ orderId?: unknown }>(request);
+  if (!body || typeof body.orderId !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(body.orderId)) {
+    return json({ error: "Enter a valid PayPal order." }, 400);
+  }
+  try {
+    const result = await completePayPalOrder(body.orderId, env);
+    return json({ completed: true, ...result });
+  } catch (error) {
+    console.error(JSON.stringify({ event: "paypal_capture_error", orderId: body.orderId,
+      message: error instanceof Error ? error.message : String(error) }));
+    return json({ error: error instanceof Error ? error.message : "PayPal could not complete this donation." }, 502);
   }
 }
 
@@ -699,6 +1058,146 @@ async function sendDonationNotification(
   }
 }
 
+async function sendPayPalDonationNotification(
+  env: Env,
+  route: DonationNotificationRoute,
+  donationId: string,
+  payment: {
+    grossCents: number; feeCents: number; netCents: number; currency: string;
+    donorName: string | null; donorEmail: string | null; captureId: string; receivedAt: string;
+  },
+): Promise<void> {
+  const staleBefore = new Date(Date.now() - 5 * 60_000).toISOString();
+  const claimed = await env.DB.prepare(`UPDATE donation_notification_deliveries
+    SET status = 'sending', attempts = attempts + 1, last_error = NULL, updated_at = ?3
+    WHERE donation_id = ?1 AND route_id = ?2
+      AND (status IN ('pending', 'failed') OR (status = 'sending' AND updated_at < ?4))
+    RETURNING donation_id`).bind(donationId, route.id, payment.receivedAt, staleBefore)
+    .first<{ donation_id: string }>();
+  if (!claimed) {
+    const existing = await env.DB.prepare(`SELECT status FROM donation_notification_deliveries
+      WHERE donation_id = ?1 AND route_id = ?2`).bind(donationId, route.id).first<{ status: string }>();
+    if (existing?.status === "sent") return;
+    throw new Error("A donation notification is already being delivered.");
+  }
+
+  const gross = formatMoney(payment.grossCents, payment.currency);
+  const fee = formatMoney(payment.feeCents, payment.currency);
+  const net = formatMoney(payment.netCents, payment.currency);
+  const donorName = payment.donorName || "Not provided";
+  const donorEmail = payment.donorEmail || "Not provided";
+  const subject = `Donation received: ${net} net — ${route.label}`;
+  const text = [
+    "Fundraiser payment received.", "", `Campaign: ${route.label}`,
+    `Gross donation: ${gross}`, `Processing charges: ${fee}`, `Net received: ${net}`, "",
+    `Donor name: ${donorName}`, `Donor email: ${donorEmail}`, "Payment method: PayPal",
+    `Received: ${payment.receivedAt}`, `Payment reference: ${payment.captureId}`,
+  ].join("\n");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>Fundraiser donation received</title></head>
+    <body style="margin:0;padding:0;background:#f5f1e7;color:#122a2c;font-family:Arial,sans-serif;-webkit-text-size-adjust:100%">
+      <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeHtml(net)} net received for ${escapeHtml(route.label)}.</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;background:#f5f1e7"><tr><td align="center" style="padding:24px 10px">
+        <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;border-collapse:collapse;background:#fffdf8">
+          <tr><td style="height:5px;background:#008242;font-size:0;line-height:0">&nbsp;</td></tr>
+          <tr><td style="padding:20px 28px;border-bottom:1px solid #d5c6a8;font-size:15px;line-height:22px;font-weight:700;color:#073125">Hope of Light International Foundation</td></tr>
+          <tr><td style="padding:26px 28px 0"><h1 style="margin:0;color:#122a2c;font-size:24px;line-height:31px">Payment received</h1><p style="margin:7px 0 0;color:#456f47;font-size:14px;line-height:21px">${escapeHtml(route.label)}</p></td></tr>
+          <tr><td style="padding:22px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1px solid #dae9e2">
+            <tr><td style="padding:13px 16px;border-bottom:1px solid #dae9e2;color:#456f47">Gross donation</td><td align="right" style="padding:13px 16px;border-bottom:1px solid #dae9e2;font-weight:600">${escapeHtml(gross)}</td></tr>
+            <tr><td style="padding:13px 16px;border-bottom:1px solid #dae9e2;color:#456f47">PayPal charges</td><td align="right" style="padding:13px 16px;border-bottom:1px solid #dae9e2">−${escapeHtml(fee)}</td></tr>
+            <tr style="background:#dae9e2"><td style="padding:14px 16px;color:#073125;font-weight:700">Net received</td><td align="right" style="padding:14px 16px;color:#073125;font-size:20px;font-weight:700">${escapeHtml(net)}</td></tr>
+          </table></td></tr>
+          <tr><td style="padding:24px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border-top:1px solid #d5c6a8;font-size:13px;line-height:19px">
+            <tr><td style="padding:9px 0;color:#456f47;border-bottom:1px solid #e9dec5">Donor</td><td align="right" style="padding:9px 0;font-weight:600;border-bottom:1px solid #e9dec5">${escapeHtml(donorName)}</td></tr>
+            <tr><td style="padding:9px 0;color:#456f47;border-bottom:1px solid #e9dec5">Email</td><td align="right" style="padding:9px 0;font-weight:600;border-bottom:1px solid #e9dec5;word-break:break-word">${escapeHtml(donorEmail)}</td></tr>
+            <tr><td style="padding:9px 0;color:#456f47;border-bottom:1px solid #e9dec5">Method</td><td align="right" style="padding:9px 0;font-weight:600;border-bottom:1px solid #e9dec5">PayPal</td></tr>
+            <tr><td style="padding:9px 0;color:#456f47;border-bottom:1px solid #e9dec5">Received</td><td align="right" style="padding:9px 0;font-weight:600;border-bottom:1px solid #e9dec5">${escapeHtml(payment.receivedAt)}</td></tr>
+            <tr><td style="padding:9px 0;color:#456f47;border-bottom:1px solid #e9dec5">Reference</td><td align="right" style="padding:9px 0;font-size:12px;font-weight:600;border-bottom:1px solid #e9dec5;word-break:break-all">${escapeHtml(payment.captureId)}</td></tr>
+          </table></td></tr>
+          <tr><td style="padding:19px 28px;background:#122a2c;color:#d9e7df;font-size:11px;line-height:17px">Automated website fundraiser notification</td></tr>
+        </table>
+      </td></tr></table>
+    </body></html>`;
+  try {
+    const result = await env.EMAIL.send({
+      to: route.recipient_email,
+      from: { email: DONATION_EMAIL_FROM, name: "Hope of Light Donations" },
+      subject, text, html,
+    });
+    await env.DB.prepare(`UPDATE donation_notification_deliveries
+      SET status = 'sent', message_id = ?3, sent_at = ?4, updated_at = ?4
+      WHERE donation_id = ?1 AND route_id = ?2`).bind(donationId, route.id, result.messageId, payment.receivedAt).run();
+    console.log(JSON.stringify({ event: "donation_notification_sent", donationId,
+      routeId: route.id, messageId: result.messageId, provider: "paypal" }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await env.DB.prepare(`UPDATE donation_notification_deliveries
+      SET status = 'failed', last_error = ?3, updated_at = ?4
+      WHERE donation_id = ?1 AND route_id = ?2`).bind(donationId, route.id, message.slice(0, 500), payment.receivedAt).run();
+    console.error(JSON.stringify({ event: "donation_notification_failed", donationId,
+      routeId: route.id, message, provider: "paypal" }));
+    throw error;
+  }
+}
+
+async function handlePayPalWebhook(request: Request, env: Env): Promise<Response> {
+  const declaredLength = Number(request.headers.get("Content-Length") ?? 0);
+  if (declaredLength > MAX_WEBHOOK_BYTES) return json({ error: "Webhook payload is too large." }, 413);
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_WEBHOOK_BYTES) return json({ error: "Webhook payload is too large." }, 413);
+  let event: PayPalEvent;
+  try { event = JSON.parse(raw) as PayPalEvent; } catch { return json({ error: "Invalid webhook payload." }, 400); }
+  if (!event.id || !event.event_type) return json({ error: "Invalid PayPal event." }, 400);
+  const configured = await env.DB.prepare(
+    "SELECT webhook_id FROM payment_provider_settings WHERE provider = 'paypal'",
+  ).first<{ webhook_id: string | null }>();
+  if (!configured?.webhook_id) return json({ error: "PayPal webhook is not configured." }, 503);
+  const requiredHeaders = {
+    auth_algo: request.headers.get("PayPal-Auth-Algo"),
+    cert_url: request.headers.get("PayPal-Cert-Url"),
+    transmission_id: request.headers.get("PayPal-Transmission-Id"),
+    transmission_sig: request.headers.get("PayPal-Transmission-Sig"),
+    transmission_time: request.headers.get("PayPal-Transmission-Time"),
+  };
+  if (Object.values(requiredHeaders).some((value) => !value)) return json({ error: "Missing PayPal signature." }, 400);
+  const accessToken = await getPayPalAccessToken(env);
+  const verificationResponse = await fetch(`${PAYPAL_API_BASE}/v1/notifications/verify-webhook-signature`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ ...requiredHeaders, webhook_id: configured.webhook_id, webhook_event: event }),
+  });
+  const verification = await verificationResponse.json<{ verification_status?: string }>();
+  if (!verificationResponse.ok || verification.verification_status !== "SUCCESS") {
+    console.error(JSON.stringify({ event: "paypal_webhook_verification_failed", status: verificationResponse.status,
+      verificationStatus: verification.verification_status }));
+    return json({ error: "Invalid PayPal signature." }, 400);
+  }
+  const alreadyProcessed = await env.DB.prepare("SELECT id FROM paypal_events WHERE id = ?1")
+    .bind(event.id).first<{ id: string }>();
+  if (alreadyProcessed) return json({ received: true });
+
+  const orderId = event.event_type === "CHECKOUT.ORDER.APPROVED"
+    ? event.resource?.id
+    : event.resource?.supplementary_data?.related_ids?.order_id;
+  if (event.event_type === "CHECKOUT.ORDER.APPROVED" && orderId) {
+    await completePayPalOrder(orderId, env);
+  } else if (event.event_type === "PAYMENT.CAPTURE.COMPLETED" && orderId) {
+    const order = await getPayPalOrder(orderId, accessToken);
+    await recordPayPalOrder(env, order, accessToken);
+  } else if (["PAYMENT.CAPTURE.DENIED", "CHECKOUT.PAYMENT-APPROVAL.REVERSED"].includes(event.event_type) && orderId) {
+    await env.DB.prepare("UPDATE paypal_orders SET status = 'FAILED', updated_at = ?2 WHERE order_id = ?1")
+      .bind(orderId, new Date().toISOString()).run();
+  } else if (["PAYMENT.CAPTURE.REFUNDED", "PAYMENT.CAPTURE.REVERSED"].includes(event.event_type)
+    && (event.resource?.supplementary_data?.related_ids?.capture_id || event.resource?.id)) {
+    const captureId = event.resource.supplementary_data?.related_ids?.capture_id ?? event.resource.id!;
+    await env.DB.prepare(`UPDATE donations SET status = 'refunded', updated_at = ?2
+      WHERE payment_provider = 'paypal' AND provider_payment_id = ?1`)
+      .bind(captureId, new Date().toISOString()).run();
+  }
+  await env.DB.prepare("INSERT OR IGNORE INTO paypal_events (id, type, processed_at) VALUES (?1, ?2, ?3)")
+    .bind(event.id, event.event_type, new Date().toISOString()).run();
+  return json({ received: true });
+}
+
 async function handleStripeWebhook(request: Request, env: Env): Promise<Response> {
   if (!env.STRIPE_WEBHOOK_SECRET) {
     console.error(JSON.stringify({ event: "stripe_webhook_secret_missing" }));
@@ -754,13 +1253,14 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
       statements.push(env.DB.prepare(`INSERT OR IGNORE INTO donations (
           id, campaign_id, stripe_session_id, amount_cents, currency, status,
           donor_email, donor_name, created_at, updated_at, source_type, source_id, source_label,
-          public_name, is_anonymous
-        ) VALUES (?1, ?2, ?1, ?3, ?4, 'paid', ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12)`)
+          public_name, is_anonymous, payment_provider, provider_payment_id
+        ) VALUES (?1, ?2, ?1, ?3, ?4, 'paid', ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, 'stripe', ?13)`)
           .bind(session.id, campaignId, session.amount_total, session.currency ?? "usd",
             session.customer_details?.email ?? null, session.customer_details?.name ?? null, now,
             sourceType, sourceId, sourceLabel,
             session.metadata?.show_name === "true" ? session.metadata.public_name ?? null : null,
-            session.metadata?.show_name === "true" ? 0 : 1));
+            session.metadata?.show_name === "true" ? 0 : 1,
+            typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null));
       if (notificationRoute) {
         statements.push(env.DB.prepare(`INSERT OR IGNORE INTO donation_notification_deliveries (
           donation_id, route_id, status, attempts, created_at, updated_at
@@ -785,6 +1285,7 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
 
 async function routeApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  if (url.pathname === "/api/payment-options") return request.method === "GET" ? paymentOptions(env) : methodNotAllowed("GET");
   if (url.pathname === "/api/campaigns") return request.method === "GET" ? listPublicCampaigns(env) : methodNotAllowed("GET");
   const publicDonationsMatch = url.pathname.match(/^\/api\/campaigns\/([a-z0-9-]+)\/donations$/);
   if (publicDonationsMatch) return request.method === "GET"
@@ -792,7 +1293,12 @@ async function routeApi(request: Request, env: Env): Promise<Response> {
   const publicCampaignMatch = url.pathname.match(/^\/api\/campaigns\/([a-z0-9-]+)$/);
   if (publicCampaignMatch) return request.method === "GET" ? getPublicCampaign(publicCampaignMatch[1], env) : methodNotAllowed("GET");
   if (url.pathname === "/api/create-checkout-session") return request.method === "POST" ? createCheckoutSession(request, env) : methodNotAllowed("POST");
+  if (url.pathname === "/api/create-embedded-checkout-session") return request.method === "POST" ? createCheckoutSession(request, env, true) : methodNotAllowed("POST");
+  if (url.pathname === "/api/checkout-session-status") return request.method === "GET" ? getCheckoutSessionStatus(request, env) : methodNotAllowed("GET");
+  if (url.pathname === "/api/create-paypal-order") return request.method === "POST" ? createPayPalOrder(request, env) : methodNotAllowed("POST");
+  if (url.pathname === "/api/capture-paypal-order") return request.method === "POST" ? capturePayPalOrder(request, env) : methodNotAllowed("POST");
   if (url.pathname === "/api/stripe/webhook") return request.method === "POST" ? handleStripeWebhook(request, env) : methodNotAllowed("POST");
+  if (url.pathname === "/api/paypal/webhook") return request.method === "POST" ? handlePayPalWebhook(request, env) : methodNotAllowed("POST");
   if (url.pathname.startsWith("/api/admin/")) {
     if (!isSameOrigin(request)) return json({ error: "Cross-origin admin requests are not allowed." }, 403);
     const authError = await requireAdmin(request, env);

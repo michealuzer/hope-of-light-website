@@ -10,11 +10,15 @@ donation backend at `https://hopeoflifeinternational.org`.
 - D1 database ID: `4f303d5e-a73b-4068-bc6b-2e791d0dc35a`
 - Public campaign: `desperate-call-for-hope`
 - Stripe webhook: `https://hopeoflifeinternational.org/api/stripe/webhook`
+- PayPal webhook: `https://hopeoflifeinternational.org/api/paypal/webhook`
 - Donation email sender: `donations@hopeoflifeinternational.org`
 
-The Worker requires the secret bindings `ADMIN_API_TOKEN`,
-`STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET`. Never store their values in
-this repository, shell history, screenshots, or support messages.
+The Worker requires the secret bindings `ADMIN_API_TOKEN`, `STRIPE_SECRET_KEY`,
+`STRIPE_WEBHOOK_SECRET`, `PAYPAL_CLIENT_ID`, and `PAYPAL_CLIENT_SECRET`. Never store their values in this repository, shell history, screenshots, or
+support messages. `STRIPE_PUBLISHABLE_KEY` is a public browser-side identifier and is configured as a
+plain Cloudflare variable; it cannot authorize charges.
+
+`PAYPAL_ENABLED` is a non-secret activation flag. Keep it `false` while the PayPal account is under review. Set it to `true` only after the live account and REST app are approved, both live credentials are bound, migration `0007` is applied, and an end-to-end checkout has been scheduled for verification.
 
 ## Pre-deployment checklist
 
@@ -103,7 +107,7 @@ the current state.
 
 If checkout creation fails:
 
-1. Confirm `STRIPE_SECRET_KEY` is bound.
+1. Confirm both `STRIPE_SECRET_KEY` and the matching `STRIPE_PUBLISHABLE_KEY` are bound.
 2. Confirm Stripe is reachable and the configured key is active.
 3. Check Worker observability for `stripe_checkout_failed` or
    `stripe_checkout_url_rejected` events.
@@ -118,6 +122,14 @@ If Stripe reports a completed payment but the website does not show it:
    `donation_recorded` events.
 5. Query only the minimum D1 fields needed for diagnosis; avoid printing donor
    names or email addresses into terminals, logs, or support messages.
+
+If PayPal checkout creation or capture fails:
+
+1. Confirm `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` are bound to the Worker and belong to the same live REST app.
+2. Confirm migration `0007_paypal_checkout.sql` is applied before serving the PayPal option.
+3. Confirm the PayPal app has the canonical webhook `https://hopeoflifeinternational.org/api/paypal/webhook` and that recent deliveries verify successfully.
+4. Check Worker observability for `paypal_auth_failed`, `paypal_order_create_failed`, `paypal_capture_failed`, or `paypal_webhook_verification_failed`.
+5. Use PayPal's transaction reference and the minimum D1 fields necessary for diagnosis; do not expose donor personal information or API credentials.
 
 If the donation is recorded but its notification is missing:
 

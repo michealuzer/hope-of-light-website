@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Donate securely to Hope for Horses in Need." />
+    <meta name="theme-color" content="#f5f1e7" />
+    <meta name="robots" content="noindex" />
+    <title>Donate to Hope for Horses in Need</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/fundraiser/fundraiser.css" />
+  </head>
+  <body class="donate-page" data-campaign-slug="hope-for-horses-in-need">
+    <a class="skip-link" href="#donation-form">Skip to donation form</a>
+    <header class="donate-header"><a class="return-link" href="/fundraiser/hope-for-horses-in-need/"><span aria-hidden="true">←</span> Fundraiser</a><div class="campaign-brand" aria-label="Hope of Light International Foundation"><span class="campaign-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Hope of Light<small>International Foundation</small></span></div><span class="secure-label">Secure checkout</span></header>
+    <main class="donate-main">
+      <form class="donate-sheet" id="donation-form">
+        <div class="donate-campaign-heading"><div class="mini-progress" aria-hidden="true"><span id="mini-progress-fill"></span></div><div><h1>Hope for Horses in Need</h1><p id="remaining-copy">Help move this fundraiser toward its $25,000 goal.</p></div></div>
+        <fieldset disabled id="donation-fieldset">
+          <legend>Choose your donation amount</legend>
+          <div class="amount-presets" aria-label="Suggested amounts"><button type="button" data-amount="25">$25</button><button type="button" data-amount="50" class="is-selected">$50</button><button type="button" data-amount="100">$100</button><button type="button" data-amount="250">$250</button></div>
+          <label class="direct-amount" for="donation-amount"><span aria-hidden="true">$</span><input id="donation-amount" name="amount" type="number" min="5" max="10000" step="0.01" inputmode="decimal" value="50" aria-describedby="amount-currency" /><small id="amount-currency">USD</small></label>
+          <section class="public-name-setting" aria-labelledby="name-setting-title"><h2 id="name-setting-title">How your donation appears</h2><label for="public-name">Display name <span>(optional)</span><input id="public-name" name="publicName" type="text" maxlength="60" autocomplete="name" placeholder="Anonymous" /></label><label class="check-row"><input id="show-name" name="showName" type="checkbox" /><span>Show this name publicly with my donation</span></label><p>Your billing name and email are never published. If this box is not checked, the donation appears as Anonymous.</p></section>
+          <section class="donation-total" aria-labelledby="total-title"><h2 id="total-title">Your donation</h2><dl><div><dt>One-time donation</dt><dd id="donation-total">$50.00</dd></div><div><dt>Platform fee</dt><dd>$0.00</dd></div><div><dt>Total</dt><dd id="grand-total">$50.00</dd></div></dl></section>
+          <section class="payment-choice" aria-labelledby="payment-choice-title"><div class="payment-heading"><h2 id="payment-choice-title">Secure checkout</h2><span>Available methods</span></div><div class="payment-methods"><label class="payment-method is-selected"><input type="radio" name="paymentMethod" value="stripe" checked /><span class="payment-method-mark card-mark" aria-hidden="true"><i></i></span><span class="payment-method-copy"><strong>Card or digital wallet</strong><small>Continue to Stripe’s secure checkout.</small></span><span class="payment-radio" aria-hidden="true"></span></label><label class="payment-method" data-payment-provider="paypal" hidden><input type="radio" name="paymentMethod" value="paypal" disabled /><span class="payment-method-mark wallet-mark" aria-hidden="true">$</span><span class="payment-method-copy"><strong>PayPal</strong><small>Continue to PayPal to approve this one-time donation.</small></span><span class="payment-radio" aria-hidden="true"></span></label></div><p class="payment-helper">The amount shown above is the total. Hope of Light adds no payment-method or platform fee.</p><button class="button button-giving button-wide checkout-button" type="submit"><span>Continue with card</span><span aria-hidden="true">↗</span></button></section>
+        </fieldset>
+        <p class="form-status" id="donation-status" role="status" aria-live="polite">Confirming this fundraiser…</p><p class="checkout-note">Payment credentials are entered only on the selected provider’s secure checkout. Hope of Light never receives or stores your payment-account password or full card details. <a href="/donation-policy/">Donation and refund policy</a>.</p>
+      </form>
+      <aside class="donation-security"><h2>Secure giving</h2><p>The selected provider handles payment through provider-owned secure controls.</p><ul><li>Currently available methods are shown at checkout</li><li>One-time donation in U.S. dollars</li><li>No surcharge or platform fee added by Hope of Light</li></ul><p class="tax-note">Federal tax-exempt recognition has not yet been obtained, and donations are not currently represented as tax-deductible.</p></aside>
+    </main>
+    <script src="/fundraiser/donate.js"></script>
+  </body>
+</html>

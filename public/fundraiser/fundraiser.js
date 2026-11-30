@@ -1,4 +1,6 @@
-const CAMPAIGN_SLUG = 'desperate-call-for-hope';
+const CAMPAIGN_SLUG = document.body.dataset.campaignSlug;
+const CAMPAIGN_TITLE = document.body.dataset.campaignTitle;
+if (!CAMPAIGN_SLUG || !CAMPAIGN_TITLE) throw new Error('Campaign configuration is missing.');
 const CAMPAIGN_PATH = `/fundraiser/${CAMPAIGN_SLUG}/`;
 const money = (cents, currency = 'usd') => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: 0 }).format(cents / 100);
 const raisedAmount = document.querySelector('#raised-amount');
@@ -107,14 +109,14 @@ document.querySelector('[data-close-dialog]')?.addEventListener('click', () => d
 donorsDialog?.addEventListener('click', (event) => { if (event.target === donorsDialog) donorsDialog.close(); });
 
 const shareUrl = new URL(CAMPAIGN_PATH, window.location.origin).href;
-const shareText = 'Please support Help for Medical Treatment. Every donation or share can make a meaningful difference.';
+const shareText = `Please support ${CAMPAIGN_TITLE}. Every donation or share can make a meaningful difference.`;
 document.querySelectorAll('[data-whatsapp]').forEach((link) => { link.href = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`; });
 document.querySelectorAll('[data-facebook]').forEach((link) => { link.href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`; });
-document.querySelectorAll('[data-email]').forEach((link) => { link.href = `mailto:?subject=${encodeURIComponent('Help for Medical Treatment')}&body=${encodeURIComponent(`${shareText}\n\n${shareUrl}`)}`; });
+document.querySelectorAll('[data-email]').forEach((link) => { link.href = `mailto:?subject=${encodeURIComponent(CAMPAIGN_TITLE)}&body=${encodeURIComponent(`${shareText}\n\n${shareUrl}`)}`; });
 
 async function shareFundraiser() {
   if (navigator.share && window.matchMedia('(max-width: 819px)').matches) {
-    try { await navigator.share({ title: 'Help for Medical Treatment', text: shareText, url: shareUrl }); } catch (error) { if (error?.name !== 'AbortError') shareDialog.showModal(); }
+    try { await navigator.share({ title: CAMPAIGN_TITLE, text: shareText, url: shareUrl }); } catch (error) { if (error?.name !== 'AbortError') shareDialog.showModal(); }
   } else shareDialog.showModal();
 }
 document.querySelectorAll('[data-share]').forEach((button) => button.addEventListener('click', shareFundraiser));

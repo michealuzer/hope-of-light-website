@@ -165,7 +165,7 @@
         <div class="donate-copy">
           <h2 id="donate-title">Give practical help<br /><em>where it is needed.</em></h2>
           <p>Your one-time gift supports Hope of Light’s international general relief fund for families facing urgent hardship.</p>
-          <p class="donate-note">Secure payment is handled by Stripe in U.S. dollars. Federal tax-exempt recognition has not yet been obtained, and gifts are not currently represented as tax-deductible.</p>
+          <p class="donate-note">Available payment methods are shown at checkout in U.S. dollars. Federal tax-exempt recognition has not yet been obtained, and gifts are not currently represented as tax-deductible.</p>
         </div>
         <form class="donation-card" id="donation-form">
           <fieldset>
@@ -181,9 +181,10 @@
             Custom amount (USD)
             <span><b aria-hidden="true">$</b><input id="custom-amount" name="customAmount" type="number" min="5" max="10000" step="1" inputmode="decimal" placeholder="75" disabled /></span>
           </label>
-          <button class="button button-light donation-submit" type="submit">Continue to secure checkout <span aria-hidden="true">→</span></button>
+          <section class="payment-choice" aria-labelledby="home-payment-choice-title"><div class="payment-heading"><h3 id="home-payment-choice-title">Secure checkout</h3><span>Available methods</span></div><div class="payment-methods"><label class="payment-method is-selected"><input type="radio" name="paymentMethod" value="stripe" checked /><span class="payment-method-mark card-mark" aria-hidden="true"><i></i></span><span class="payment-method-copy"><strong>Card or digital wallet</strong><small>Continue to Stripe’s secure checkout.</small></span><span class="payment-radio" aria-hidden="true"></span></label><label class="payment-method" data-payment-provider="paypal" hidden><input type="radio" name="paymentMethod" value="paypal" disabled /><span class="payment-method-mark wallet-mark" aria-hidden="true">$</span><span class="payment-method-copy"><strong>PayPal</strong><small>Continue to PayPal to approve this one-time donation.</small></span><span class="payment-radio" aria-hidden="true"></span></label></div><p class="payment-helper">Hope of Light adds no payment-method surcharge or platform fee.</p></section>
+          <button class="button button-light donation-submit" type="submit"><span>Continue with card</span><span aria-hidden="true">↗</span></button>
           <p class="form-status" id="donation-status" role="status" aria-live="polite"></p>
-          <p class="checkout-note">Payment details are entered on Stripe and are not collected on this page.</p>
+          <p class="checkout-note">Payment credentials are entered only on the selected provider’s secure checkout. Hope of Light never receives or stores your payment-account password or full card details. <a href="/donation-policy/">Donation and refund policy</a>.</p>
         </form>
       </section>
 
@@ -204,8 +205,8 @@
       <section class="privacy" id="privacy" aria-labelledby="privacy-title">
         <h2 id="privacy-title">A plain-language privacy note.</h2>
         <div>
-          <p>This website does not collect payment-card details. When you choose to donate, Stripe handles checkout and shares the transaction information needed to process and acknowledge your gift.</p>
-          <p>Hope of Light does not sell personal information. Before providing information through Stripe, review <a href="https://stripe.com/privacy" rel="noopener noreferrer">Stripe’s privacy policy</a>.</p>
+          <p>This website does not collect complete payment-card details or payment-account passwords. The provider shown and selected at checkout handles payment and shares the transaction information needed to process and acknowledge your gift.</p>
+          <p>Hope of Light does not sell personal information. Review the website’s <a href="/privacy/">privacy notice</a> before donating.</p>
         </div>
       </section>
     </main>
@@ -215,6 +216,7 @@
         <a class="wordmark wordmark--footer" href="/"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Hope of Light<span>International Foundation</span></span></a>
         <a href="mailto:hello@hopeoflifeinternational.org">Email us</a>
         <a href="/privacy/">Privacy</a>
+        <a href="/donation-policy/">Donation policy</a>
         <a href="#top">Back to top ↑</a>
       </div>
       <div class="legal-note">
