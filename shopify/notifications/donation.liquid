@@ -1,0 +1,27 @@
+{% assign gift = line_items | first %}
+{% assign cause = gift.properties['Cause'] | default: attributes['Fund'] %}
+{% assign cadence = gift.properties['Gift frequency'] | downcase %}
+{% assign donor = billing_address.first_name | default: customer.first_name %}
+{% assign received = false %}
+{% if financial_status == 'paid' and buyer_action_required != true and has_pending_payment != true %}{% assign received = true %}{% endif %}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thank you for supporting Hope Giving</title></head>
+<body style="margin:0;background:#f5f4ee;color:#193c34;font:16px/1.6 Arial,sans-serif">
+<div style="max-width:520px;margin:24px auto;background:white;padding:28px 22px;border-top:5px solid #226350">
+<div style="font-size:18px;font-weight:bold;color:#226350">Hope Giving</div>
+<h1 style="font: bold 30px/1.2 Georgia,serif;margin:25px 0 18px">Thank you{% if donor != blank %}, {{ donor | escape }}{% endif %}!</h1>
+<p>{% if received %}We received your {% if cadence == 'weekly' or cadence == 'monthly' %}{{ cadence }} {% endif %}gift of <strong>{{ total_price | money_with_currency }}</strong>.{% else %}Thank you for choosing to give <strong>{{ total_price | money_with_currency }}</strong>.{% endif %}</p>
+{% if received %}<p>Your generosity helps us continue this work. Thank you for being part of Hope Giving.</p>
+{% elsif buyer_action_required %}<p><strong>One more step is needed.</strong> Follow the payment instructions below to complete your gift.</p>
+{% elsif financial_status == 'pending' or financial_status == 'authorized' or has_pending_payment %}<p>Your payment is awaiting confirmation. You can check its status below.</p>
+{% else %}<p>Please check the current payment status below.</p>{% endif %}
+{% for transaction in transactions %}{% if transaction.show_buyer_pending_payment_instructions? %}<p>{{ transaction.buyer_pending_payment_notice }}</p>{% for instruction in transaction.buyer_pending_payment_instructions %}<div><strong>{{ instruction.header | escape }}</strong> {{ instruction.value | escape }}</div>{% endfor %}<p>Amount due {{ transaction.amount | money_with_currency }}</p>{% endif %}{% endfor %}
+<div style="background:#eff5ef;padding:16px;margin:22px 0;border-radius:8px">
+Campaign <strong>{{ cause | default: 'General donation' | escape }}</strong><br>
+Donation amount <strong>{{ total_price | money_with_currency }}</strong><br>
+Status <strong>{% if received %}Received{% elsif buyer_action_required %}Action required{% elsif financial_status == 'pending' or financial_status == 'authorized' or has_pending_payment %}Pending confirmation{% else %}{{ financial_status | default: 'Status unavailable' | replace: '_', ' ' | capitalize | escape }}{% endif %}</strong><br>
+Donation reference <strong>{{ order_name | escape }}</strong><br>{{ created_at | date: '%B %d, %Y' }}{% if cadence == 'weekly' or cadence == 'monthly' %}<br>{{ cadence | capitalize }} gift · {{ total_price | money_with_currency }} each {% if cadence == 'weekly' %}week{% else %}month{% endif %}{% endif %}</div>
+{% if order_status_url %}<a href="{{ order_status_url | escape }}" style="display:inline-block;background:#195645;color:white;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">{% if received %}View donation details{% else %}Check payment status{% endif %}</a>{% endif %}
+{% if cadence == 'weekly' or cadence == 'monthly' %}<p>You can manage or cancel your recurring gift in your <a style="color:#195645" href="{{ shop.url }}/account">Hope Giving account</a>.</p>{% endif %}
+<p>With gratitude,<br><strong>The Hope Giving team</strong></p>
+<p style="font-size:14px;color:#456159">Questions about your gift? Reply to this email and we’ll be happy to help.</p>
+</div></body></html>

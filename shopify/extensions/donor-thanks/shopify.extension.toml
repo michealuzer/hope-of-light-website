@@ -1,0 +1,11 @@
+api_version = "2026-07"
+
+[[extensions]]
+name = "Donation thank you"
+handle = "donor-thanks"
+uid = "396b1aeb-fed2-270e-8a36-39b21c97bbbbf0cd6ee7"
+type = "ui_extension"
+
+[[extensions.targeting]]
+target = "purchase.thank-you.block.render"
+module = "./src/thanks.js"
